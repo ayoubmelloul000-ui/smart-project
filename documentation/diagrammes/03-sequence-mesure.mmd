@@ -1,0 +1,25 @@
+sequenceDiagram
+  autonumber
+  participant E as ESP32
+  participant B as Broker EMQX
+  participant BE as Backend (MQTT.js)
+  participant DB as MongoDB
+  participant R as React
+  loop toutes les 2 s
+    E->>E: lire DHT22 + sol, rejeter NaN / hors bornes,<br/>moyenne mobile, decision AUTO locale
+    E->>B: PUBLISH {P}/telemetry {deviceId, timestamp, source, values, pump, mode}
+    B->>BE: message telemetry
+    BE->>BE: valider le JSON (types, bornes, source, timestamp)
+    alt mesure invalide
+      BE->>BE: rejeter + log
+    else mesure valide
+      BE->>DB: insert measurements (Time Series)
+      BE->>DB: devices: status online, lastSeen
+      BE->>DB: parcels: pump, mode / cycles: ouvrir ou fermer
+      BE->>DB: alerts: ouvrir ou fermer (SOIL_DRY, TEMP_HIGH)
+    end
+  end
+  R->>BE: GET /api/parcels/:id et /history (toutes les 2-3 s, JWT)
+  BE->>DB: find / aggregate ($match, $group, $dateTrunc)
+  DB-->>BE: resultats
+  BE-->>R: JSON -> cartes + graphique

@@ -1,0 +1,22 @@
+flowchart LR
+  ADMIN{{Acteur ADMIN}}
+  USER{{Acteur USER}}
+  ESP{{Acteur ESP32}}
+  subgraph S[Smart Irrigation Management System]
+    UC1([Se connecter])
+    UC2([Consulter le tableau de bord temps reel])
+    UC3([Consulter l'historique par periode])
+    UC4([Commander la pompe / le mode])
+    UC5([Consulter et acquitter les alertes])
+    UC6([Gerer son profil])
+    UC7([Gerer les utilisateurs])
+    UC8([Gerer parcelles, seuils et equipements])
+    UC9([Consulter statistiques et journal d'audit])
+    UC10([Publier les mesures])
+    UC11([Executer une commande et renvoyer un ack])
+    UC12([Signaler sa deconnexion - Last Will])
+  end
+  USER --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6
+  ADMIN --- UC7 & UC8 & UC9
+  ADMIN -. herite de USER .-> USER
+  ESP --- UC10 & UC11 & UC12

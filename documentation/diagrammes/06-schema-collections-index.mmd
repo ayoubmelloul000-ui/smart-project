@@ -1,0 +1,54 @@
+erDiagram
+  users ||--o{ parcels : "users[] (reference)"
+  devices ||--|| parcels : "deviceId"
+  parcels ||--o{ measurements : "meta.parcelId"
+  parcels ||--o{ commands : "parcelId"
+  parcels ||--o{ alerts : "parcelId"
+  parcels ||--o{ cycles : "parcelId"
+  users ||--o{ auditlogs : "userId"
+  users {
+    ObjectId _id PK
+    string email UK "index unique"
+    string password "hash bcrypt, select false"
+    string role "ADMIN ou USER"
+  }
+  parcels {
+    ObjectId _id PK
+    string deviceId UK "index unique"
+    ObjectId_array users "index {users:1}"
+    number soilMin
+    number soilMax
+  }
+  devices {
+    ObjectId _id PK
+    string deviceId UK "index unique"
+    string status
+    date lastSeen
+  }
+  measurements {
+    date timestamp "timeField (Time Series)"
+    object meta "metaField: deviceId, parcelId, source"
+    number soilMoisture "index {meta.parcelId:1, timestamp:-1}"
+    number temperature "TTL 90 jours"
+  }
+  commands {
+    string commandId UK "index unique"
+    ObjectId parcelId "index {parcelId:1, createdAt:-1}"
+    ObjectId userId "index {userId:1, createdAt:-1}"
+    string status
+  }
+  alerts {
+    ObjectId parcelId "index {parcelId:1, status:1, createdAt:-1}"
+    string type
+    string status
+  }
+  cycles {
+    ObjectId parcelId "index {parcelId:1, startedAt:-1}"
+    date startedAt
+    number durationSec
+  }
+  auditlogs {
+    ObjectId userId
+    string action
+    date createdAt "index {createdAt:-1}"
+  }

@@ -1,0 +1,27 @@
+flowchart LR
+  subgraph C1[Couche 1 - Objet connecte]
+    DHT[DHT22<br/>temperature + humidite air] --> E32
+    SOL[Capteur humidite sol<br/>AO -> GPIO 34] --> E32
+    E32[ESP32 DevKit V1<br/>logique AUTO locale] --> LP[LED pompe GPIO 18]
+    E32 --> LA[LED alerte GPIO 19]
+  end
+  subgraph C2[Couche 2 - Communication]
+    B[(Broker EMQX Serverless<br/>MQTT/TLS 8883)]
+  end
+  subgraph C3[Couche 3 - Backend]
+    API[Node.js + Express<br/>JWT, bcrypt, validation,<br/>rate limit, audit]
+    MQ[Client MQTT.js<br/>handlers + watchdog]
+  end
+  subgraph C4[Couche 4 - Persistance]
+    DB[(MongoDB<br/>Time Series measurements<br/>+ collections metier)]
+  end
+  subgraph C5[Couche 5 - Frontend]
+    R[React + Vite + Recharts<br/>PC et smartphone]
+  end
+  E32 -- telemetry / status / ack --> B
+  B -- command --> E32
+  B <--> MQ
+  MQ --> DB
+  API <--> DB
+  API --- MQ
+  R -- API REST + JWT --> API

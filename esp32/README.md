@@ -1,135 +1,111 @@
-# ESP32 — Firmware « Smart Irrigation » (Sujet 01 · Équipe B)
+# ESP32 — Firmware Smart Irrigation (Sujet 01 · Équipe B · team01)
 
-Couche 1 (objet connecté) : ESP32 DevKit V1 + DHT11 + capteur d'humidité du sol + LED « pompe » + LED « alerte ».
-Arduino IDE 2 · C++ · Wi-Fi · MQTT sur TLS (port 8883).
+Couche 1 (objet connecté) : ESP32 DevKit V1 + DHT22 + capteur d'humidité du sol + LED « pompe » + LED « alerte ».
+Arduino IDE 2 · C++ · Wi-Fi · MQTT sur TLS (port 8883, broker EMQX Serverless).
 
 ```
 esp32/
-├── src/main.ino               ← firmware
-├── config/config.h            ← réglages non secrets (versionné)
-├── config/secrets.example.h   ← modèle des secrets (versionné, sans valeurs)
-├── config/secrets.h           ← VOS secrets (NON versionné, .gitignore)
-├── ouvrir-dans-arduino.bat    ← prépare le sketch pour Arduino IDE
+├── src/main.ino               firmware
+├── config/config.h            réglages (versionné)
+├── config/secrets.example.h   modèle des secrets (versionné, sans valeurs)
+├── config/secrets.h           secrets Wi-Fi / MQTT (NON versionné, .gitignore)
+├── ouvrir-dans-arduino.bat    copie le sketch dans build/main/ et l'ouvre
 └── README.md
 ```
 
-## 1. Matériel et câblage
+## 1. Câblage
 
 | Composant | Broche du composant | ESP32 |
 |---|---|---|
-| DHT11 (module 3 broches) | + / OUT (DATA) / − | 3V3 / **GPIO 4** / GND |
-| Capteur d'humidité du sol | VCC / AOUT (A0) / GND | 3V3 / **GPIO 34** / GND (sortie DO non utilisée) |
-| LED « POMPE » | anode → résistance 220 Ω | **GPIO 18** (cathode → GND) |
-| LED « ALERTE » (optionnelle) | anode → résistance 220 Ω | **GPIO 19** (cathode → GND) |
-| LED bleue intégrée | — | GPIO 2 (état de connexion) |
+| DHT22 | + / OUT / − | 3V3 / **GPIO 4 (D4)** / GND |
+| Capteur d'humidité du sol | VCC / AO / GND | 3V3 / **GPIO 34 (D34)** / GND (DO non utilisée) |
+| LED jaune « POMPE » | anode → résistance 220 Ω | **GPIO 18 (D18)**, cathode → GND |
+| LED rouge « ALERTE » | anode → résistance 220 Ω | **GPIO 19 (D19)**, cathode → GND |
 
-- DHT11 à 4 broches nu : ajouter une résistance de 10 kΩ entre VCC et DATA.
-- Tout en **3,3 V** (jamais 5 V sur une GPIO). GPIO 34 = ADC1, entrée seule, utilisable avec le Wi-Fi.
-- Sonde plantée dans un pot de terre, partie électronique au sec. Capteur résistif (fourche métallique) : pour limiter la corrosion, on peut relier son VCC à **GPIO 25** et mettre `SOIL_POWER_PIN 25` dans `config.h` : il n'est alors alimenté que pendant la mesure.
+- Tout est en 3,3 V. GPIO 34 est une entrée ADC1, utilisable avec le Wi-Fi (les broches ADC2 ne le sont pas).
+- La LED « POMPE » représente la pompe d'irrigation (allumée = pompe en marche). La LED « ALERTE » s'allume si la température dépasse `TEMP_MAX` ou si une mesure est rejetée.
 
-**Signification des LED**
+## 2. Logiciels
 
-| LED | État |
-|---|---|
-| POMPE (GPIO 18) | allumée = pompe en marche |
-| ALERTE (GPIO 19) | sol sous le seuil, température trop haute, erreur DHT11 ou arrêt de sécurité |
-| Bleue (GPIO 2) | clignote vite = pas de Wi-Fi · lentement = pas de MQTT · fixe = connecté |
-
-## 2. Logiciels (Arduino IDE 2)
-
-- Gestionnaire de cartes : **esp32 by Espressif Systems** (3.x) · Carte : **ESP32 Dev Module**.
-- Bibliothèques : **PubSubClient** (Nick O'Leary), **ArduinoJson** v7 (Benoit Blanchon), **DHT sensor library** (Adafruit) + Adafruit Unified Sensor.
+- Cartes : **esp32 by Espressif Systems** · carte **ESP32 Dev Module** · 115200 bauds.
+- Bibliothèques : **PubSubClient**, **ArduinoJson** v7, **DHT sensor library** (Adafruit) + Adafruit Unified Sensor.
 
 ## 3. Configuration
 
-1. Copier `config/secrets.example.h` en `config/secrets.h` et remplir : Wi-Fi (partage de connexion **2,4 GHz**), hôte EMQX, identifiant et mot de passe **de l'ESP32** (différents de ceux du backend).
-2. Dans `config/config.h` : `TEAM_CODE` (topic `kit-esp32/01/B/<equipe>`), et si besoin `SIMULATION_MODE`, `USE_REAL_DHT`, `USE_REAL_SOIL`.
+1. Copier `config/secrets.example.h` en `config/secrets.h` et remplir le Wi-Fi (2,4 GHz) et l'hôte, l'utilisateur et le mot de passe MQTT **de l'ESP32** (différents de ceux du backend).
+2. `config/config.h` :
 
-**Mode simulation (exigence du cahier des charges)** : `SIMULATION_MODE true` remplace toutes les mesures par un modèle (la terre sèche peu à peu et se recharge quand la pompe tourne). Chaque message porte alors `"source": "simulated"`, et le détail par grandeur est dans `"sources"`.
+| Constante | Valeur | Rôle |
+|---|---|---|
+| `DEVICE_ID` | `esp32-irr-01` | identifiant de l'ESP32 |
+| `SUJET` / `EQUIPE_TYPE` / `EQUIPE` | `01` / `B` / `team01` | préfixe des topics |
+| `SIMULATION_MODE` | `false` | `true` = valeurs simulées, `source: "simulated"` |
+| `PUBLISH_MS` | `2000` | période d'envoi de la télémétrie |
+| `MESURE_MS` | `2000` | période de mesure |
+| `SOIL_SEC` / `SOIL_HUMIDE` | `4095` / `1300` | étalonnage du capteur de sol (valeur brute sec / mouillé) |
+| `SOL_MIN` / `SOL_MAX` / `TEMP_MAX` | 35 / 60 / 35 | seuils par défaut (remplacés par ceux de la parcelle envoyés par le backend) |
+| `DESACTIVER_BROWNOUT` | `true` | évite les redémarrages en boucle quand l'alimentation USB est faible |
 
-## 4. Compiler et téléverser
+## 4. Téléverser
 
-Arduino IDE exige que le fichier `main.ino` soit dans un dossier nommé `main`. Pour respecter la structure imposée du dépôt (`esp32/src/main.ino`) :
+1. Double-cliquer sur `ouvrir-dans-arduino.bat` (Arduino IDE exige un dossier `main` : le script copie `src/main.ino`, `config/config.h` et `config/secrets.h` dans `build/main/`).
+2. Carte **ESP32 Dev Module**, bon port COM, **Téléverser** (maintenir BOOT si « Connecting… » bloque).
+3. Moniteur série à 115200 bauds : cause du dernier reset, connexion Wi-Fi / MQTT, une ligne par mesure.
 
-1. Double-cliquer sur **`ouvrir-dans-arduino.bat`**. Il copie `src/main.ino`, `config/config.h` et `config/secrets.h` dans `build/main/` (ignoré par Git) et ouvre le sketch.
-2. Outils → Carte **ESP32 Dev Module**, bon port COM → **Téléverser** (maintenir **BOOT** si « Connecting… » reste bloqué).
-3. Moniteur série à **115200 bauds**.
+## 5. Topics MQTT
 
-> Toujours modifier `src/main.ino` ou `config/*.h`, puis relancer le `.bat` : le dossier `build/` est écrasé à chaque fois.
+Préfixe imposé `{P}` = `kit-esp32/01/B/team01`.
 
-## 5. Étalonnage du capteur de sol
-
-Avec `SOIL_CALIBRATION_LOG true`, le moniteur affiche `[SOL] brut=… -> …%`.
-1. Capteur dans la terre **sèche** (ou à l'air) → noter la valeur brute (élevée) → `SOIL_RAW_DRY`.
-2. Arroser la terre (bien humide) → noter la valeur brute (plus basse) → `SOIL_RAW_WET`.
-3. Relancer le `.bat` et téléverser. La formule accepte DRY > WET (capteur de sol) comme DRY < WET.
-
-## 6. Contrat MQTT
-
-Préfixe imposé : `kit-esp32/01/B/<equipe>` (noté `{P}`).
-
-| Topic | Sens | Retenu | Contenu |
+| Topic | Sens | QoS / retenu | Contenu |
 |---|---|---|---|
-| `{P}/telemetry` | ESP32 → backend | non | mesures toutes les 10 s (sert aussi de heartbeat) |
-| `{P}/command` | backend → ESP32 | non | `PUMP` ON/OFF (mode MANUAL), `MODE` AUTO/MANUAL |
-| `{P}/ack` | ESP32 → backend | non | résultat de la commande : EXECUTED / REJECTED + raison |
-| `{P}/event` | ESP32 → backend | non | PUMP_ON, PUMP_OFF, MODE_CHANGED, CONFIG_APPLIED, CONFIG_REJECTED, BOOT |
-| `{P}/status` | ESP32 → backend | **oui** | ONLINE à la connexion · **OFFLINE = Last Will** |
-| `{P}/config` | backend → ESP32 | **oui** | seuils et mode de la parcelle |
-
-L'ESP32 s'abonne en QoS 1. PubSubClient ne publie qu'en QoS 0 : les événements produits hors ligne sont donc gardés en file d'attente (8 max) et rejoués à la reconnexion.
+| `{P}/telemetry` | ESP32 → backend | 0 / non | mesures toutes les 2 s (sert aussi de heartbeat) |
+| `{P}/status` | ESP32 → backend | 1 / **oui** | `online` à la connexion, **`offline` = Last Will** |
+| `{P}/command` | backend → ESP32 | abonnement QoS 1 | commandes PUMP, MODE, THRESHOLDS |
+| `{P}/ack` | ESP32 → backend | 0 / non | résultat de chaque commande |
 
 **Télémétrie**
 ```json
-{"deviceId":"esp32-irr-01","timestamp":"2026-12-19T15:30:05Z","source":"real",
- "sources":{"temperature":"real","airHumidity":"real","soilMoisture":"real"},
- "soilMoisture":41.5,"temperature":24,"airHumidity":58,"soilRaw":1038,
- "pump":"OFF","mode":"AUTO","errors":[],"rssi":-61,"uptime":3605,"fw":"1.0.0"}
+{"deviceId":"esp32-irr-01","timestamp":"2026-12-20T17:45:12Z","source":"real",
+ "values":{"temperature":19.3,"airHumidity":63.4,"soilMoisture":23.1,"soilRaw":3441},
+ "pump":"OFF","mode":"MANUAL"}
 ```
-`timestamp` vaut `null` tant que l'heure NTP n'est pas synchronisée (le backend utilise alors l'heure de réception).
 
-**Commande** (validée par l'ESP32 : identifiant 1 à 40 caractères, action et valeur dans les listes autorisées, durée entre 10 s et `maxPumpSec`)
+**Statut (Last Will, retenu)**
 ```json
-{"commandId":"cmd-001","action":"PUMP","value":"ON","durationSec":60}
-{"commandId":"cmd-002","action":"MODE","value":"MANUAL"}
+{"deviceId":"esp32-irr-01","status":"offline"}
 ```
-Raisons de refus possibles : `INVALID_JSON`, `INVALID_COMMAND_ID`, `INVALID_VALUE`, `UNKNOWN_ACTION`, `MODE_AUTO_ACTIVE`, `INVALID_DURATION`, `DURATION_OUT_OF_RANGE`, `PAYLOAD_TOO_LARGE`.
 
-**Configuration** (retenue, publiée par le backend)
+**Commandes**
 ```json
-{"soilMin":35,"soilMax":60,"tempMax":35,"maxPumpSec":600,"publishIntervalSec":10,"mode":"AUTO"}
+{"commandId":"<uuid>","deviceId":"esp32-irr-01","action":"PUMP","value":"ON"}
+{"commandId":"<uuid>","deviceId":"esp32-irr-01","action":"MODE","value":"AUTO"}
+{"commandId":"<uuid>","deviceId":"esp32-irr-01","action":"THRESHOLDS","soilMin":35,"soilMax":60}
 ```
-Elle est refusée si `soilMax − soilMin < 5`, si une valeur sort de sa plage ou si un type est faux. Une configuration acceptée est mémorisée en NVS, donc la décision locale reste correcte après un redémarrage sans réseau.
 
-## 7. Logique embarquée (Edge)
+**Acquittement**
+```json
+{"deviceId":"esp32-irr-01","commandId":"<uuid>","status":"OK","timestamp":"..."}
+{"deviceId":"esp32-irr-01","commandId":"<uuid>","status":"REJECTED","reason":"MODE_AUTO_ACTIF","timestamp":"..."}
+```
 
-- **AUTO** : sol < `soilMin` → pompe ON ; sol ≥ `soilMax` → pompe OFF. La bande morte entre les deux (hystérésis) évite que la pompe oscille. La décision est prise **localement**, même sans Wi-Fi.
-- **MANUAL** : la pompe n'obéit qu'aux commandes, avec une durée optionnelle (arrêt `TIMER`).
-- **Sécurité** : arrêt forcé après `maxPumpSec`, puis mode AUTO suspendu 5 min et LED alerte allumée.
-- **Changement de mode** : la pompe repart toujours arrêtée.
+Raisons de refus (validation côté ESP32) : `PAYLOAD_TROP_GRAND` (> 300 octets), `JSON_INVALIDE`, `COMMANDID_INVALIDE` (vide ou > 40 caractères), `DEVICE_INCONNU`, `MODE_AUTO_ACTIF` (pompe pilotée seulement en MANUAL), `VALEUR_INVALIDE`, `SEUILS_INVALIDES` (0–100 et écart ≥ 5), `ACTION_INCONNUE`.
 
-## 8. Robustesse (séances 4 et 5)
+## 6. Logique embarquée
 
-- Aucun `delay()` bloquant dans `loop()` : tout est cadencé par `millis()`.
-- Reconnexion Wi-Fi puis MQTT non bloquante, avec backoff 5 s → 60 s.
-- Mesures filtrées : rejet des NaN, des valeurs hors plage du DHT11 (0–50 °C) et des sauts brusques, puis moyenne mobile sur 5 échantillons. L'ADC du sol est suréchantillonné ×16.
-- Erreur DHT11 après 5 lectures ratées : `errors: ["DHT_READ_ERROR"]` et LED alerte.
-- Watchdog de 30 s sur `loop()`. La cause du redémarrage est affichée et publiée (`BOOT`, `resetReason`).
-- Au démarrage, les GPIO sont mis dans un état sûr (pompe arrêtée).
+- **AUTO** : sol < `soilMin` → pompe ON ; sol > `soilMax` → pompe OFF. L'écart entre les deux seuils (hystérésis) évite les marches / arrêts rapides. La décision est locale : elle continue sans Wi-Fi.
+- **MANUAL** : la pompe ne change que sur commande.
+- Après chaque commande acceptée, une télémétrie est envoyée tout de suite pour que l'interface se mette à jour.
 
-## 9. Sécurité
+## 7. Robustesse
 
-- Secrets dans `config/secrets.h` (ignoré par Git) ; seul le modèle `secrets.example.h` est versionné.
-- Identifiant MQTT propre à l'ESP32, distinct de celui du backend.
-- MQTT sur TLS 8883. `MQTT_VERIFY_CERT 0` utilise `setInsecure()` : les échanges sont chiffrés mais l'identité du broker n'est pas vérifiée (risque d'attaque de l'homme du milieu). `MQTT_VERIFY_CERT 1` utilise `setCACert()` avec le certificat CA d'EMQX collé dans `secrets.h` : l'identité du broker est alors vérifiée.
+- Pas de `delay()` dans `loop()` : tout est cadencé avec `millis()`.
+- Reconnexion Wi-Fi toutes les 10 s et MQTT non bloquante avec attente croissante (5 s → 60 s).
+- Mesures filtrées : rejet des NaN, des valeurs hors bornes (−10 à 60 °C, 0 à 100 %) et des sauts de plus de 10 °C, puis moyenne mobile sur 5 mesures.
+- Heure NTP : aucune mesure n'est publiée tant que l'heure n'est pas synchronisée (timestamp toujours valide).
+- Cause du redémarrage affichée au démarrage (mise sous tension, brownout, watchdog…).
 
-## 10. Dépannage
+## 8. Sécurité
 
-| Symptôme | Piste |
-|---|---|
-| Wi-Fi ne se connecte pas | SSID / mot de passe exacts, partage en **2,4 GHz**, pas de caractères spéciaux |
-| `rc=-2` | hôte ou port faux, pas d'Internet sur le partage, TLS (`MQTT_USE_TLS`) |
-| `rc=4` / `rc=5` | identifiants MQTT faux / droits (Authorization EMQX) |
-| `[CAPTEUR] ERREUR DHT11` | VCC en 3V3, GND, DATA sur GPIO 4, `DHT_TYPE DHT11` |
-| `[SOL] brut=0` en permanence | câble S sur GPIO 34, capteur alimenté, terre trop sèche |
-| Téléversement bloqué | maintenir BOOT, autre câble USB (données), fermer le moniteur série |
+- Secrets uniquement dans `config/secrets.h` (ignoré par Git).
+- Utilisateur MQTT propre à l'ESP32, distinct de celui du backend (deux utilisateurs EMQX).
+- MQTT sur TLS (port 8883). Le firmware utilise `setInsecure()` : le trafic est chiffré mais le certificat du broker n'est pas vérifié ; la vérification avec le certificat CA d'EMQX (`setCACert`) est l'amélioration prévue.

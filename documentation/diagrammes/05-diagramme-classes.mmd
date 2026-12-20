@@ -1,0 +1,86 @@
+classDiagram
+  direction LR
+  class User {
+    ObjectId _id
+    String name
+    String email unique
+    String password (hash bcrypt)
+    String role ADMIN|USER
+    Boolean active
+    Object preferences
+    Date createdAt
+  }
+  class Parcel {
+    ObjectId _id
+    String name
+    String deviceId unique
+    ObjectId[] users
+    Number soilMin
+    Number soilMax
+    Number tempMax
+    String mode AUTO|MANUAL
+    String pump ON|OFF
+    Number gainPerMin
+  }
+  class Device {
+    ObjectId _id
+    String deviceId unique
+    String name
+    String status online|offline
+    Date lastSeen
+  }
+  class Measurement {
+    Date timestamp
+    Object meta (deviceId, parcelId, source)
+    Number temperature
+    Number airHumidity
+    Number soilMoisture
+    Number soilRaw
+    String pump
+    String mode
+  }
+  class Command {
+    String commandId unique
+    ObjectId parcelId
+    String deviceId
+    ObjectId userId
+    String action PUMP|MODE|THRESHOLDS
+    String value
+    String status PENDING|OK|REJECTED|TIMEOUT
+    String reason
+    Date ackAt
+  }
+  class Alert {
+    ObjectId parcelId
+    String type SOIL_DRY|TEMP_HIGH|DEVICE_OFFLINE
+    String message
+    String status OPEN|ACK|CLOSED
+    ObjectId ackBy
+    Date closedAt
+  }
+  class Cycle {
+    ObjectId parcelId
+    Date startedAt
+    Date endedAt
+    Number durationSec
+    String mode
+    String source
+  }
+  class AuditLog {
+    ObjectId userId
+    String email
+    String action
+    String target
+    Mixed details
+    String ip
+    Date createdAt
+  }
+  Parcel "0..*" --> "0..*" User : users (references)
+  Parcel "1" --> "1" Device : deviceId
+  Measurement "0..*" --> "1" Parcel : meta.parcelId
+  Command "0..*" --> "1" Parcel
+  Command "0..*" --> "0..1" User : userId
+  Alert "0..*" --> "1" Parcel
+  Alert "0..*" --> "0..1" User : ackBy
+  Cycle "0..*" --> "1" Parcel
+  AuditLog "0..*" --> "0..1" User

@@ -1,0 +1,31 @@
+sequenceDiagram
+  autonumber
+  actor U as Utilisateur
+  participant R as React
+  participant BE as Backend Express
+  participant DB as MongoDB
+  participant B as Broker EMQX
+  participant E as ESP32
+  U->>R: clic "Pompe ON"
+  R->>BE: POST /api/parcels/:id/commands {action: PUMP, value: ON} + JWT
+  BE->>BE: verifier JWT, role, acces a la parcelle, valider le corps
+  alt refuse
+    BE-->>R: 401 / 403 / 400
+  else accepte
+    BE->>DB: commands.insert (status PENDING) + audit log
+    BE->>B: PUBLISH {P}/command {commandId, deviceId, action, value}
+    BE-->>R: 201 commande envoyee
+    B->>E: message command
+    E->>E: valider (taille, JSON, commandId, deviceId, mode, valeur)
+    alt commande valide
+      E->>E: LED pompe ON
+      E->>B: PUBLISH {P}/ack {commandId, status: OK}
+    else commande invalide
+      E->>B: PUBLISH {P}/ack {commandId, status: REJECTED, reason}
+    end
+    B->>BE: message ack
+    BE->>DB: commands.update (OK / REJECTED, ackAt)
+    Note over BE,DB: sans ack apres 10 s -> TIMEOUT
+    R->>BE: GET /api/commands (polling)
+    BE-->>R: statut -> "Commande acceptee par l'ESP32"
+  end

@@ -1,6 +1,6 @@
 const { rateLimit } = require('express-rate-limit');
 
-exports.general = rateLimit({ windowMs: 60 * 1000, limit: 300 });
+exports.general = rateLimit({ windowMs: 60 * 1000, limit: 600 });
 
 exports.login = rateLimit({
   windowMs: 15 * 60 * 1000,

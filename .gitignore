@@ -23,6 +23,6 @@ desktop.ini
 _ancien/
 
 # ---------- Postman (dossiers locaux de l app) ----------
-postman/
-.postman/
+/postman/
+/.postman/
 documentation/captures/_exemple-qualite.png
