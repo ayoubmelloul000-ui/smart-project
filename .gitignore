@@ -1,0 +1,28 @@
+# ---------- Secrets (JAMAIS sur GitHub) ----------
+.env
+.env.local
+.env.*.local
+esp32/config/secrets.h
+
+# ---------- Node.js ----------
+node_modules/
+npm-debug.log*
+yarn-error.log*
+*.log
+
+# ---------- Builds ----------
+frontend/dist/
+esp32/build/
+
+# ---------- Systèmes / éditeurs ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+
+_ancien/
+
+# ---------- Postman (dossiers locaux de l app) ----------
+postman/
+.postman/
+documentation/captures/_exemple-qualite.png

@@ -1,0 +1,21 @@
+Preuve de fonctionnement ESP32 : télémétrie MQTT (humidité du sol réelle, température et humidité de l'air simulées)
+Date : 2026-12-19, vers 20:20 (UTC+00:00)
+Appareil : esp32-irr-01 | Topic : kit-esp32/01/B/team01/telemetry
+Configuration : USE_REAL_SOIL = true, USE_REAL_DHT = false (DHT11 illisible, voir journal-problemes-et-solutions.md)
+Capteur de sol sec à l'air : brut = 4095 (saturation de l'ADC) -> 0 % ; mode AUTO -> pompe ON (LED jaune)
+
+--- Trame de télémétrie publiée (JSON) ---
+[MQTT] -> kit-esp32/01/B/team01/telemetry {"deviceId":"esp32-irr-01","timestamp":"2026-12-19T20:19:57Z","source":"simulated","sources":{"temperature":"simulated","airHumidity":"simulated","soilMoisture":"real"},"soilMoisture":14.3,"temperature":26.7,"airHumidity":51.8,"soilRaw":3775,"pump":"ON","mode":"AUTO","errors":[],"rssi":-51,"uptime":26,"fw":"1.0.0"}
+
+--- Extrait du moniteur série (lectures du capteur de sol) ---
+[SOL] brut=4095 -> -0.0% (moyenne 11.3%)
+[SOL] brut=4095 -> -0.0% (moyenne 8.5%)
+[SOL] brut=4095 -> -0.0% (moyenne 5.6%)
+[SOL] brut=4095 -> -0.0% (moyenne 2.8%)
+[SOL] brut=4095 -> -0.0% (moyenne 0.0%)
+
+Lecture :
+- "sources" indique la provenance de chaque mesure : soilMoisture = real, temperature et airHumidity = simulated.
+- "errors" est vide : plus de DHT_READ_ERROR puisque le DHT11 est en mode simulé.
+- La moyenne glissante descend de 11,3 % à 0,0 % : le lissage fonctionne.
+- Le "-0.0 %" est un arrondi d'affichage d'une valeur très légèrement négative ; la valeur publiée est bornée entre 0 et 100.
