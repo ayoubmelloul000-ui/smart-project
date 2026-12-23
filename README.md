@@ -1,7 +1,7 @@
 # Smart Irrigation Management System — Mini-projet IoT ESP32
 
 **Sujet 01 · Équipe B · team01** — Développement d'application IoT (IDAI), Pr. Mohamed BEN AHMED.
-Binôme : **Abdelouahid Senhaji** · **Ayoub Melloul**
+Binôme : **Abdelouahid Senhaji ** · ** MELLOUL AYOUB **
 
 Système d'irrigation connecté : un ESP32 mesure l'humidité du sol, la température et l'humidité de l'air, décide localement d'arroser (mode AUTO) ou obéit aux commandes à distance (mode MANUAL). Une LED représente la pompe. Le backend enregistre les mesures dans MongoDB, gère les seuils, les alertes, les cycles d'irrigation et les commandes ; l'interface React affiche le tout en temps réel, pour deux profils : **ADMIN** et **USER**.
 Valeur ajoutée : estimation de la durée d'irrigation et recommandation par parcelle.
